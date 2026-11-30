@@ -220,12 +220,67 @@ jobs:
 
   apm-check:
     if: ${{ inputs.run_apm_check }}
-    uses: $/.github/workflows/reusable-apm-check.yml
-    with:
-      apm_version: ${{ inputs.apm_version }}
-      working_directory: ${{ inputs.working_directory }}
-    secrets:
-      apm_token: ${{ secrets.apm_token }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: ${{ inputs.working_directory }}
+    steps:
+      - name: 'Checkout repository'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 'Set up mise CLI'
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install: false
+          cache: false
+
+      - name: 'Install APM CLI'
+        env:
+          APM_VERSION: ${{ inputs.apm_version }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mise -C "${RUNNER_TEMP}" install "apm@${APM_VERSION}"
+          apm_bin="$(mise -C "${RUNNER_TEMP}" which --tool "apm@${APM_VERSION}" apm)"
+          dirname "$apm_bin" >> "$GITHUB_PATH"
+
+      - name: 'Verify lockfile compliance (apm audit --ci)'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_APM_PAT: ${{ secrets.apm_token }}
+        run: |
+          set -euo pipefail
+          if [ -f apm.lock.yaml ]; then
+            apm install --frozen
+            apm audit --ci
+          else
+            echo 'No apm.lock.yaml found; skipping apm audit --ci.'
+          fi
+
+      - name: 'Check for broken or outdated skills (read-only dry-run)'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_APM_PAT: ${{ secrets.apm_token }}
+        run: |
+          set -euo pipefail
+          if [ ! -f apm.lock.yaml ]; then
+            echo 'Missing apm.lock.yaml; run apm install locally first.' >&2
+            exit 1
+          fi
+          status=0
+          output="$(apm update --dry-run 2>&1)" || status=$?
+          printf '%s\n' "$output"
+          {
+            echo '### APM Skills Dry-Run'
+            echo ''
+            echo '```text'
+            printf '%s\n' "$output"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
 
   ci-gate:
     needs: [changes, fast-checks, integration, openspec-validate, apm-check]
