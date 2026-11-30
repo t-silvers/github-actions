@@ -31,6 +31,14 @@ name: 'Reusable Check'
         description: 'APM CLI version passed to reusable-apm-check'
         type: string
         default: '0.38.1'
+      apm_app_owner:
+        description: 'Optional GitHub App installation owner (defaults to current repository owner)'
+        type: string
+        default: ''
+      apm_app_repositories:
+        description: 'Optional comma/newline-separated repositories to scope the APM GitHub App token (empty grants all installed repos under owner)'
+        type: string
+        default: ''
       working_directory:
         description: 'Working directory relative to repository root'
         type: string
@@ -42,6 +50,12 @@ name: 'Reusable Check'
     secrets:
       apm_token:
         description: 'Optional token for private APM skill catalogs'
+        required: false
+      apm_app_client_id:
+        description: 'Optional read-only GitHub App Client ID for minting an ephemeral APM token'
+        required: false
+      apm_app_private_key:
+        description: 'Optional read-only GitHub App private key PEM for minting an ephemeral APM token'
         required: false
 
 permissions:
@@ -116,10 +130,34 @@ jobs:
           apm_bin="$(mise -C "${RUNNER_TEMP}" which --tool "apm@${APM_VERSION}" apm)"
           dirname "$apm_bin" >> "$GITHUB_PATH"
 
+      - name: 'Detect APM GitHub App credentials'
+        id: apm-app-auth
+        env:
+          APM_APP_CLIENT_ID: ${{ secrets.apm_app_client_id }}
+          APM_APP_PRIVATE_KEY: ${{ secrets.apm_app_private_key }}
+        run: |
+          set -euo pipefail
+          if [ -n "$APM_APP_CLIENT_ID" ] && [ -n "$APM_APP_PRIVATE_KEY" ]; then
+            echo 'enabled=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'enabled=false' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 'Mint read-only APM GitHub App token'
+        id: apm-app-token
+        if: ${{ steps.apm-app-auth.outputs.enabled == 'true' }}
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.apm_app_client_id }}
+          private-key: ${{ secrets.apm_app_private_key }}
+          owner: ${{ inputs.apm_app_owner || github.repository_owner }}
+          repositories: ${{ inputs.apm_app_repositories }}
+          permission-contents: read
+
       - name: 'Verify lockfile compliance (apm audit --ci)'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_APM_PAT: ${{ secrets.apm_token }}
+          GITHUB_APM_PAT: ${{ steps.apm-app-token.outputs.token || secrets.apm_token }}
         run: |
           set -euo pipefail
           if [ -f apm.lock.yaml ]; then
@@ -132,7 +170,7 @@ jobs:
       - name: 'Check for broken or outdated skills (read-only dry-run)'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_APM_PAT: ${{ secrets.apm_token }}
+          GITHUB_APM_PAT: ${{ steps.apm-app-token.outputs.token || secrets.apm_token }}
         run: |
           set -euo pipefail
           if [ ! -f apm.lock.yaml ]; then

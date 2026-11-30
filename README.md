@@ -29,9 +29,24 @@ permissions:
   contents: read
 jobs:
   ci:
-    uses: t-silvers/github-actions/.github/workflows/reusable-check.yml@v0.1.0
+    uses: t-silvers/github-actions/.github/workflows/reusable-check.yml@v0.2.0
     with:
       verify_cmd: 'task check'
+```
+
+Optional private APM skill catalog authentication (prefer a dedicated read-only GitHub App with `Contents: Read-only` installed only on your catalog repo; `apm_token` remains supported as a fallback):
+
+```yaml
+jobs:
+  ci:
+    uses: t-silvers/github-actions/.github/workflows/reusable-check.yml@v0.2.0
+    with:
+      verify_cmd: 'task check'
+      run_apm_check: true
+      apm_app_repositories: '<skills-catalog-repo>'
+    secrets:
+      apm_app_client_id: ${{ secrets.APM_APP_CLIENT_ID }}
+      apm_app_private_key: ${{ secrets.APM_APP_PRIVATE_KEY }}
 ```
 
 Tiered Python CI (requires `pull-requests: read` for `dorny/paths-filter`):
@@ -42,7 +57,7 @@ permissions:
   pull-requests: read
 jobs:
   ci:
-    uses: t-silvers/github-actions/.github/workflows/reusable-tiered-python.yml@v0.1.0
+    uses: t-silvers/github-actions/.github/workflows/reusable-tiered-python.yml@v0.2.0
 ```
 
 Release artifacts (opt-in on `v*.*.*` tag pushes; requires `contents: write`, plus `id-token: write` for OIDC PyPI):
@@ -53,7 +68,7 @@ permissions:
   id-token: write
 jobs:
   artifacts:
-    uses: t-silvers/github-actions/.github/workflows/reusable-release-artifacts.yml@v0.1.0
+    uses: t-silvers/github-actions/.github/workflows/reusable-release-artifacts.yml@v0.2.0
     with:
       publish_pypi: false
 ```
@@ -65,13 +80,13 @@ permissions:
   contents: read
 jobs:
   security:
-    uses: t-silvers/github-actions/.github/workflows/reusable-workflow-security.yml@v0.1.0
+    uses: t-silvers/github-actions/.github/workflows/reusable-workflow-security.yml@v0.2.0
 ```
 
 Composite action step:
 
 ```yaml
-- uses: t-silvers/github-actions/actions/setup-mise@v0.1.0
+- uses: t-silvers/github-actions/actions/setup-mise@v0.2.0
   with:
     enable_uv_cache: 'true'
     uv_sync_args: '--locked'
