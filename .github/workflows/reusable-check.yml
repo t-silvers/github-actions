@@ -1,0 +1,126 @@
+name: 'Reusable Check'
+
+'on':
+  workflow_call:
+    inputs:
+      verify_cmd:
+        description: 'Verification command to execute'
+        type: string
+        default: 'task check'
+      mise_disable_tools:
+        description: 'Comma-separated mise tools to disable in CI'
+        type: string
+        default: 'antigravity-cli,codex,gh'
+      enable_uv_cache:
+        description: 'Cache ~/.cache/uv keyed on uv.lock'
+        type: boolean
+        default: false
+      uv_sync_args:
+        description: 'Optional arguments for uv sync (empty skips uv sync)'
+        type: string
+        default: ''
+      run_mise_lock_check:
+        description: 'Run mise lock --check before verification'
+        type: boolean
+        default: false
+      run_openspec:
+        description: 'Run openspec validate --all --strict'
+        type: boolean
+        default: false
+      run_apm_check:
+        description: 'Run reusable APM skills lockfile check'
+        type: boolean
+        default: false
+      apm_version:
+        description: 'APM CLI version passed to check-apm-skills'
+        type: string
+        default: '0.38.1'
+      working_directory:
+        description: 'Working directory relative to repository root'
+        type: string
+        default: '.'
+      timeout_minutes:
+        description: 'Job timeout in minutes for the check job'
+        type: number
+        default: 15
+    secrets:
+      apm_token:
+        description: 'Optional token for private APM skill catalogs'
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout_minutes }}
+    defaults:
+      run:
+        working-directory: ${{ inputs.working_directory }}
+    env:
+      MISE_DISABLE_TOOLS: ${{ inputs.mise_disable_tools }}
+    steps:
+      - name: 'Checkout repository'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 'Set up mise toolchain'
+        uses: $/actions/setup-mise
+        with:
+          mise_disable_tools: ${{ inputs.mise_disable_tools }}
+          enable_uv_cache: ${{ inputs.enable_uv_cache }}
+          uv_sync_args: ${{ inputs.uv_sync_args }}
+          working_directory: ${{ inputs.working_directory }}
+
+      - name: 'Verify mise lockfile'
+        if: ${{ inputs.run_mise_lock_check }}
+        run: mise lock --check
+
+      - name: 'Run verification command'
+        env:
+          VERIFY_CMD: ${{ inputs.verify_cmd }}
+        run: bash -euo pipefail -c "$VERIFY_CMD"
+
+      - name: 'Validate OpenSpec specs'
+        if: ${{ inputs.run_openspec }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if command -v openspec >/dev/null 2>&1; then
+            openspec validate --all --strict
+          else
+            mise x github:Fission-AI/OpenSpec@2 -- openspec validate --all --strict
+          fi
+
+  apm-check:
+    if: ${{ inputs.run_apm_check }}
+    uses: t-silvers/agent-skills/.github/workflows/check-apm-skills.yml@1b9bb999c3e5d5ded5592570a68cabdafcc475fe # v0.3.1
+    with:
+      apm_version: ${{ inputs.apm_version }}
+      working_directory: ${{ inputs.working_directory }}
+    secrets:
+      apm_token: ${{ secrets.apm_token }}
+
+  ci-gate:
+    needs: [check, apm-check]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 'Verify required upstream jobs passed or cleanly skipped'
+        env:
+          CHECK_RESULT: ${{ needs.check.result }}
+          APM_RESULT: ${{ needs.apm-check.result }}
+          RUN_APM: ${{ inputs.run_apm_check }}
+        run: |
+          set -euo pipefail
+          echo "check=${CHECK_RESULT} apm-check=${APM_RESULT}"
+          [ "$CHECK_RESULT" = "success" ] || exit 1
+          if [ "$RUN_APM" = "true" ]; then
+            [ "$APM_RESULT" = "success" ] || exit 1
+          else
+            [ "$APM_RESULT" = "skipped" ] || [ "$APM_RESULT" = "success" ] || exit 1
+          fi

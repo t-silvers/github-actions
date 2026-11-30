@@ -1,0 +1,145 @@
+name: 'Reusable Release Artifacts'
+
+'on':
+  workflow_call:
+    inputs:
+      preset:
+        description: 'Build preset hint exposed as RELEASE_PRESET'
+        type: string
+        default: 'python'
+      build_cmd:
+        description: 'Command that produces release artifacts'
+        type: string
+        default: 'uv build'
+      artifact_glob:
+        description: 'Glob matching built artifacts to upload to the GitHub Release'
+        type: string
+        default: 'dist/*'
+      publish_pypi:
+        description: 'Publish Python distributions to PyPI via OIDC trusted publishing'
+        type: boolean
+        default: false
+      working_directory:
+        description: 'Working directory relative to repository root'
+        type: string
+        default: '.'
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: ${{ inputs.working_directory }}
+    env:
+      MISE_DISABLE_TOOLS: 'antigravity-cli,codex,gh'
+      RELEASE_PRESET: ${{ inputs.preset }}
+    steps:
+      - name: 'Verify SemVer tag ref'
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [ "$REF_TYPE" != "tag" ] || [[ ! "$REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "reusable-release-artifacts must only run on v*.*.* tag pushes (got ${REF_TYPE}:${REF_NAME})." >&2
+            exit 1
+          fi
+
+      - name: 'Checkout repository'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 'Set up mise toolchain'
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          working_directory: ${{ inputs.working_directory }}
+          cache: false
+
+      - name: 'Build release artifacts'
+        env:
+          BUILD_CMD: ${{ inputs.build_cmd }}
+        run: bash -euo pipefail -c "$BUILD_CMD"
+
+      - name: 'Stage built artifacts'
+        env:
+          ARTIFACT_GLOB: ${{ inputs.artifact_glob }}
+        run: |
+          set -euo pipefail
+          stage_dir="${RUNNER_TEMP}/release-artifacts"
+          rm -rf "$stage_dir"
+          mkdir -p "$stage_dir"
+          matched=0
+          while IFS= read -r pat || [ -n "$pat" ]; do
+            pat="${pat#"${pat%%[![:space:]]*}"}"
+            pat="${pat%"${pat##*[![:space:]]}"}"
+            [ -z "$pat" ] && continue
+            while IFS= read -r file; do
+              [ -f "$file" ] || continue
+              cp -p -- "$file" "$stage_dir/"
+              matched=$((matched + 1))
+            done < <(compgen -G "$pat" || true)
+          done <<< "$ARTIFACT_GLOB"
+          if [ "$matched" -eq 0 ]; then
+            echo "No release artifact files matched: ${ARTIFACT_GLOB}" >&2
+            exit 1
+          fi
+
+      - name: 'Upload build artifact bundle'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: 'release-artifacts'
+          path: '${{ runner.temp }}/release-artifacts/*'
+          if-no-files-found: error
+          retention-days: 1
+
+  upload-release:
+    needs: [build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # required by gh release upload
+    steps:
+      - name: 'Download build artifact bundle'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: 'release-artifacts'
+          path: 'release-artifacts'
+
+      - name: 'Upload artifacts to existing GitHub Release'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(release-artifacts/*)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo 'No staged release artifacts found to upload.' >&2
+            exit 1
+          fi
+          gh release upload "$TAG" "${files[@]}" --clobber
+
+  publish-pypi:
+    needs: [upload-release]
+    if: ${{ inputs.publish_pypi }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write # required for PyPI OIDC trusted publishing
+    steps:
+      - name: 'Download build artifact bundle'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: 'release-artifacts'
+          path: 'dist'
+
+      - name: 'Publish to PyPI via OIDC'
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: 'dist'

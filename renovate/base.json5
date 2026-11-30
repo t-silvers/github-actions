@@ -1,0 +1,74 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Shareable Renovate preset (github>t-silvers/github-actions//renovate/base.json5): CI-gated automerge for minor/patch/digest/lockfile updates on apm, mise, and github-actions; human-merged PRs for copier and all major updates.",
+  "extends": [
+    "config:best-practices",
+    "helpers:pinGitHubActionDigestsToSemver"
+  ],
+  "timezone": "Europe/Berlin",
+  "schedule": ["before 6am on monday"],
+  "prConcurrentLimit": 4,
+  "dependencyDashboard": {
+    "enabled": true
+  },
+  "minimumReleaseAge": "3 days",
+  "ignoreTests": false,
+  "apm": {
+    "lockFileMaintenance": {
+      "enabled": true,
+      "schedule": ["before 6am on monday"],
+      "automerge": true
+    }
+  },
+  "mise": {
+    "lockFileMaintenance": {
+      "enabled": true,
+      "schedule": ["before 6am on monday"],
+      "automerge": true
+    }
+  },
+  "packageRules": [
+    {
+      "description": "Zero release-age delay for first-party t-silvers packages",
+      "matchPackageNames": ["/^t-silvers\\//"],
+      "minimumReleaseAge": "0 days"
+    },
+    {
+      "description": "Zero release-age delay for first-party t-silvers source URLs",
+      "matchSourceUrls": ["https://github.com/t-silvers/**"],
+      "minimumReleaseAge": "0 days"
+    },
+    {
+      "description": "Group copier template updates as human-reviewed PRs only",
+      "matchManagers": ["copier"],
+      "groupName": "copier templates",
+      "automerge": false
+    },
+    {
+      "description": "Group APM skill updates and lockfile maintenance with CI-gated automerge",
+      "matchManagers": ["apm"],
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest", "lockFileMaintenance"],
+      "groupName": "apm skills",
+      "automerge": true
+    },
+    {
+      "description": "Group mise minor/patch and mise.lock updates with CI-gated automerge",
+      "matchManagers": ["mise"],
+      "matchUpdateTypes": ["minor", "patch", "lockFileMaintenance"],
+      "groupName": "mise toolchain",
+      "automerge": true
+    },
+    {
+      "description": "Group GitHub Actions minor/patch/digest updates with CI-gated automerge",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "github-actions",
+      "automerge": true
+    },
+    {
+      "description": "Never automerge major updates across any manager",
+      "matchUpdateTypes": ["major"],
+      "automerge": false
+    }
+  ]
+}

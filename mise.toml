@@ -1,0 +1,12 @@
+[tool_config]
+locked = true
+
+[tools]
+biome = "latest"
+jactionlint = "latest"
+python = "3.14"
+shellcheck = "latest"
+task = "latest"
+uv = "latest"
+zizmor = "latest"
+"pypi:check-jsonschema" = "latest"

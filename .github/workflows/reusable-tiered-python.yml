@@ -1,0 +1,268 @@
+name: 'Reusable Tiered Python'
+
+'on':
+  workflow_call:
+    inputs:
+      code_filters:
+        description: 'Path globs triggering fast-checks and integration jobs'
+        type: string
+        required: false
+        default: |-
+          - 'src/**'
+          - 'tests/**'
+          - 'pyproject.toml'
+          - 'uv.lock'
+          - 'mise.toml'
+          - 'mise.lock'
+          - 'Taskfile.yml'
+          - '.github/workflows/**'
+      openspec_filters:
+        description: 'Path globs triggering openspec-validate'
+        type: string
+        default: "'openspec/**'"
+      lint_cmd:
+        description: 'Lint command executed in fast-checks'
+        type: string
+        default: 'uv run --no-sync task lint'
+      fast_test_cmd:
+        description: 'Fast test command executed in fast-checks'
+        type: string
+        default: 'uv run --no-sync task test:fast'
+      integration_test_cmd:
+        description: 'Integration test command executed in integration job'
+        type: string
+        default: 'uv run --no-sync task test:integration'
+      mise_disable_tools:
+        description: 'Comma-separated mise tools to disable in CI'
+        type: string
+        default: 'antigravity-cli,codex,gh'
+      uv_sync_args:
+        description: 'Arguments passed to uv sync'
+        type: string
+        default: '--locked'
+      run_openspec:
+        description: 'Enable openspec-validate job'
+        type: boolean
+        default: false
+      run_apm_check:
+        description: 'Enable reusable APM skills check job'
+        type: boolean
+        default: false
+      apm_version:
+        description: 'APM CLI version passed to check-apm-skills'
+        type: string
+        default: '0.38.1'
+      working_directory:
+        description: 'Working directory relative to repository root'
+        type: string
+        default: '.'
+    secrets:
+      apm_token:
+        description: 'Optional token for private APM skill catalogs'
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read # required by dorny/paths-filter on pull requests
+    outputs:
+      code: ${{ github.event_name != 'pull_request' || steps.filter.outputs.code == 'true' }}
+      openspec: ${{ github.event_name != 'pull_request' || steps.filter.outputs.openspec == 'true' }}
+    steps:
+      - name: 'Build normalized path filters'
+        id: build-filters
+        if: github.event_name == 'pull_request'
+        env:
+          CODE_FILTERS: ${{ inputs.code_filters }}
+          OPENSPEC_FILTERS: ${{ inputs.openspec_filters }}
+        run: |
+          set -euo pipefail
+          emit_filter() {
+            local name="$1" raw="$2" line sq="'"
+            printf '%s:\n' "$name"
+            while IFS= read -r line || [ -n "$line" ]; do
+              line="${line#"${line%%[![:space:]]*}"}"
+              line="${line%"${line##*[![:space:]]}"}"
+              [ -z "$line" ] && continue
+              case "$line" in
+                '#'*) continue ;;
+                '- '*)
+                  line="${line#- }"
+                  line="${line#"${line%%[![:space:]]*}"}"
+                  ;;
+              esac
+              [ -z "$line" ] && continue
+              case "$line" in
+                "'"*"'"|'"'*'"')
+                  printf '  - %s\n' "$line"
+                  ;;
+                *)
+                  line="${line//"$sq"/"$sq$sq"}"
+                  printf "  - '%s'\n" "$line"
+                  ;;
+              esac
+            done <<< "$raw"
+          }
+          {
+            echo 'filters<<__PATHS_FILTERS_EOF__'
+            emit_filter code "$CODE_FILTERS"
+            emit_filter openspec "$OPENSPEC_FILTERS"
+            echo '__PATHS_FILTERS_EOF__'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: 'Detect changed paths'
+        id: filter
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: ${{ steps.build-filters.outputs.filters }}
+
+  fast-checks:
+    needs: [changes]
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: ${{ inputs.working_directory }}
+    env:
+      HYPOTHESIS_PROFILE: 'ci'
+      MISE_DISABLE_TOOLS: ${{ inputs.mise_disable_tools }}
+    steps:
+      - name: 'Checkout repository'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 'Set up mise toolchain'
+        uses: $/actions/setup-mise
+        with:
+          mise_disable_tools: ${{ inputs.mise_disable_tools }}
+          enable_uv_cache: 'true'
+          uv_sync_args: ${{ inputs.uv_sync_args }}
+          working_directory: ${{ inputs.working_directory }}
+
+      - name: 'Run lint checks'
+        env:
+          LINT_CMD: ${{ inputs.lint_cmd }}
+        run: bash -euo pipefail -c "$LINT_CMD"
+
+      - name: 'Run fast tests'
+        env:
+          FAST_TEST_CMD: ${{ inputs.fast_test_cmd }}
+        run: bash -euo pipefail -c "$FAST_TEST_CMD"
+
+  integration:
+    needs: [changes, fast-checks]
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ${{ inputs.working_directory }}
+    env:
+      HYPOTHESIS_PROFILE: 'ci'
+      MISE_DISABLE_TOOLS: ${{ inputs.mise_disable_tools }}
+    steps:
+      - name: 'Checkout repository'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 'Set up mise toolchain'
+        uses: $/actions/setup-mise
+        with:
+          mise_disable_tools: ${{ inputs.mise_disable_tools }}
+          enable_uv_cache: 'true'
+          uv_sync_args: ${{ inputs.uv_sync_args }}
+          working_directory: ${{ inputs.working_directory }}
+
+      - name: 'Run integration tests'
+        env:
+          INTEGRATION_TEST_CMD: ${{ inputs.integration_test_cmd }}
+        run: bash -euo pipefail -c "$INTEGRATION_TEST_CMD"
+
+  openspec-validate:
+    needs: [changes]
+    if: ${{ inputs.run_openspec && needs.changes.outputs.openspec == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: ${{ inputs.working_directory }}
+    steps:
+      - name: 'Checkout repository'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 'Set up mise'
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install: false
+          cache: true
+
+      - name: 'Validate OpenSpec specs'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if command -v openspec >/dev/null 2>&1; then
+            openspec validate --all --strict
+          else
+            mise x github:Fission-AI/OpenSpec@2 -- openspec validate --all --strict
+          fi
+
+  apm-check:
+    if: ${{ inputs.run_apm_check }}
+    uses: t-silvers/agent-skills/.github/workflows/check-apm-skills.yml@1b9bb999c3e5d5ded5592570a68cabdafcc475fe # v0.3.1
+    with:
+      apm_version: ${{ inputs.apm_version }}
+      working_directory: ${{ inputs.working_directory }}
+    secrets:
+      apm_token: ${{ secrets.apm_token }}
+
+  ci-gate:
+    needs: [changes, fast-checks, integration, openspec-validate, apm-check]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 'Verify required upstream jobs passed or cleanly skipped'
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          CODE_CHANGED: ${{ needs.changes.outputs.code }}
+          OPENSPEC_CHANGED: ${{ needs.changes.outputs.openspec }}
+          FAST_RESULT: ${{ needs.fast-checks.result }}
+          INTEGRATION_RESULT: ${{ needs.integration.result }}
+          OPENSPEC_RESULT: ${{ needs.openspec-validate.result }}
+          APM_RESULT: ${{ needs.apm-check.result }}
+          RUN_OPENSPEC: ${{ inputs.run_openspec }}
+          RUN_APM: ${{ inputs.run_apm_check }}
+        run: |
+          set -euo pipefail
+          echo "changes=${CHANGES_RESULT} fast-checks=${FAST_RESULT} integration=${INTEGRATION_RESULT} openspec-validate=${OPENSPEC_RESULT} apm-check=${APM_RESULT}"
+          [ "$CHANGES_RESULT" = "success" ] || exit 1
+          if [ "$CODE_CHANGED" = "true" ]; then
+            [ "$FAST_RESULT" = "success" ] || exit 1
+            [ "$INTEGRATION_RESULT" = "success" ] || exit 1
+          else
+            [ "$FAST_RESULT" = "skipped" ] || [ "$FAST_RESULT" = "success" ] || exit 1
+            [ "$INTEGRATION_RESULT" = "skipped" ] || [ "$INTEGRATION_RESULT" = "success" ] || exit 1
+          fi
+          if [ "$RUN_OPENSPEC" = "true" ] && [ "$OPENSPEC_CHANGED" = "true" ]; then
+            [ "$OPENSPEC_RESULT" = "success" ] || exit 1
+          else
+            [ "$OPENSPEC_RESULT" = "skipped" ] || [ "$OPENSPEC_RESULT" = "success" ] || exit 1
+          fi
+          if [ "$RUN_APM" = "true" ]; then
+            [ "$APM_RESULT" = "success" ] || exit 1
+          else
+            [ "$APM_RESULT" = "skipped" ] || [ "$APM_RESULT" = "success" ] || exit 1
+          fi

@@ -1,0 +1,92 @@
+# `github-actions`
+
+github actions, `workflow_call` workflows, and Renovate preset
+
+## Index
+
+| File                                                                                 | Desc                                                                                              |
+| :----------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------ |
+| [`actions/setup-mise`](actions/setup-mise/action.yml)                                | Composite action: `jdx/mise-action` + optional `~/.cache/uv` + optional `uv sync`                 |
+| [`reusable-check.yml`](.github/workflows/reusable-check.yml)                         | Single-tier `task check` + optional `mise lock --check`, OpenSpec, APM check, `ci-gate`           |
+| [`reusable-tiered-python.yml`](.github/workflows/reusable-tiered-python.yml)         | Path-filtered `fast-checks` -> `integration` + optional OpenSpec/APM + `ci-gate`                  |
+| [`reusable-release-artifacts.yml`](.github/workflows/reusable-release-artifacts.yml) | Opt-in `v*.*.*` tag artifact build (`contents: read`), release upload, optional OIDC PyPI publish |
+| [`reusable-workflow-security.yml`](.github/workflows/reusable-workflow-security.yml) | Offline `zizmor`, `actionlint` (`shellcheck`), and `gitleaks` check (public or private repos)     |
+| [`notify-repo-bot.yml`](.github/workflows/notify-repo-bot.yml)                       | Dispatches `github-actions-released` on `v*` tag push when dispatch secret + repo var are set     |
+| [`renovate/base.json5`](renovate/base.json5)                                         | Shareable Renovate preset (`github>t-silvers/github-actions//renovate/base.json5`)                |
+
+## Usage
+
+Single-tier CI (`.github/workflows/ci.yml`):
+
+```yaml
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request: {}
+permissions:
+  contents: read
+jobs:
+  ci:
+    uses: t-silvers/github-actions/.github/workflows/reusable-check.yml@v0.1.0
+    with:
+      verify_cmd: 'task check'
+```
+
+Tiered Python CI (requires `pull-requests: read` for `dorny/paths-filter`):
+
+```yaml
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  ci:
+    uses: t-silvers/github-actions/.github/workflows/reusable-tiered-python.yml@v0.1.0
+```
+
+Release artifacts (opt-in on `v*.*.*` tag pushes; requires `contents: write`, plus `id-token: write` for OIDC PyPI):
+
+```yaml
+permissions:
+  contents: write
+  id-token: write
+jobs:
+  artifacts:
+    uses: t-silvers/github-actions/.github/workflows/reusable-release-artifacts.yml@v0.1.0
+    with:
+      publish_pypi: false
+```
+
+Workflow & secret security audit (public or private repos; no Advanced Security needed):
+
+```yaml
+permissions:
+  contents: read
+jobs:
+  security:
+    uses: t-silvers/github-actions/.github/workflows/reusable-workflow-security.yml@v0.1.0
+```
+
+Composite action step:
+
+```yaml
+- uses: t-silvers/github-actions/actions/setup-mise@v0.1.0
+  with:
+    enable_uv_cache: 'true'
+    uv_sync_args: '--locked'
+```
+
+Renovate preset (`renovate.json`):
+
+```json
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["github>t-silvers/github-actions//renovate/base.json5"]
+}
+```
+
+## Verification
+
+```sh
+task check
+```

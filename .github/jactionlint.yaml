@@ -1,0 +1,3 @@
+rules:
+  missing-version-comment: error
+  self-repository: error

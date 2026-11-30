@@ -1,0 +1,46 @@
+name: 'CI'
+
+'on':
+  push:
+    branches:
+      - 'main'
+  pull_request: {}
+
+concurrency:
+  group: >-
+    ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 'Checkout repository'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 'Set up mise toolchain'
+        uses: $/actions/setup-mise
+        with:
+          mise_disable_tools: ''
+
+      - name: 'Lint formatting and Taskfile syntax'
+        run: biome ci .
+
+      - name: 'Validate Taskfile schema'
+        run: check-jsonschema -v --builtin-schema vendor.taskfile Taskfile.yml
+
+      - name: 'Run offline repository checks'
+        run: task check
+
+  security:
+    permissions:
+      contents: read
+    uses: $/.github/workflows/reusable-workflow-security.yml
+    with:
+      run_actionlint: false

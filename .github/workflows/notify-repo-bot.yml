@@ -1,0 +1,36 @@
+name: 'Notify Repo Bot'
+
+'on':
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch: {}
+
+concurrency:
+  group: '${{ github.workflow }}-${{ github.ref }}'
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 'Trigger Renovate runner dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.REPO_BOT_DISPATCH_TOKEN }}
+          TARGET_REPO: ${{ vars.REPO_BOT_REPOSITORY }}
+          REF_NAME: ${{ github.ref_name }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GH_TOKEN" ] || [ -z "$TARGET_REPO" ]; then
+            echo '::notice::REPO_BOT_DISPATCH_TOKEN or REPO_BOT_REPOSITORY is unset; skipping repository_dispatch.'
+            exit 0
+          fi
+          gh api "repos/${TARGET_REPO}/dispatches" \
+            -f event_type=github-actions-released \
+            -f "client_payload[ref]=${REF_NAME}" \
+            -f "client_payload[sha]=${COMMIT_SHA}"

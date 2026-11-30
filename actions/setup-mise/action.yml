@@ -1,0 +1,57 @@
+name: 'Setup mise'
+description: 'Install mise toolchain with optional uv cache and uv sync'
+
+inputs:
+  mise_disable_tools:
+    description: 'Comma-separated mise tools to disable in CI'
+    required: false
+    default: 'antigravity-cli,codex,gh'
+  install_args:
+    description: 'Optional arguments passed to jdx/mise-action install_args'
+    required: false
+    default: ''
+  enable_uv_cache:
+    description: 'Enable actions/cache for ~/.cache/uv keyed on uv.lock'
+    required: false
+    default: 'false'
+  uv_sync_args:
+    description: 'Optional arguments for uv sync (empty skips uv sync)'
+    required: false
+    default: ''
+  working_directory:
+    description: 'Directory containing mise.toml and uv.lock'
+    required: false
+    default: '.'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: 'Cache uv downloads'
+      if: >-
+        ${{ inputs.enable_uv_cache == 'true' && ((inputs.working_directory == '.' && hashFiles('uv.lock') != '') || (inputs.working_directory != '.' && hashFiles(format('{0}/uv.lock', inputs.working_directory)) != '')) }}
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: '~/.cache/uv'
+        key: >-
+          uv-${{ runner.os }}-${{ inputs.working_directory == '.' && hashFiles('uv.lock') || hashFiles(format('{0}/uv.lock', inputs.working_directory)) }}
+        restore-keys: |
+          uv-${{ runner.os }}-
+
+    - name: 'Install mise toolchain'
+      uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      with:
+        working_directory: ${{ inputs.working_directory }}
+        install_args: ${{ inputs.install_args }}
+      env:
+        MISE_DISABLE_TOOLS: ${{ inputs.mise_disable_tools }}
+
+    - name: 'Sync Python environment with uv'
+      if: ${{ inputs.uv_sync_args != '' }}
+      shell: bash
+      working-directory: ${{ inputs.working_directory }}
+      env:
+        UV_SYNC_ARGS: ${{ inputs.uv_sync_args }}
+      run: |
+        set -euo pipefail
+        read -r -a args <<< "$UV_SYNC_ARGS"
+        uv sync "${args[@]}"
