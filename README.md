@@ -13,6 +13,7 @@ github actions, `workflow_call` workflows, and Renovate preset
 | [`reusable-release-artifacts.yml`](.github/workflows/reusable-release-artifacts.yml) | Opt-in `v*.*.*` tag artifact build (`contents: read`), release upload, optional OIDC PyPI publish |
 | [`reusable-workflow-security.yml`](.github/workflows/reusable-workflow-security.yml) | Offline `zizmor`, `actionlint` (`shellcheck`), and `gitleaks` check (public or private repos)     |
 | [`renovate/base.json5`](renovate/base.json5)                                         | Shareable Renovate preset (`github>t-silvers/github-actions//renovate/base.json5`)                |
+| [`docs/multi-agent-worktrees.md`](docs/multi-agent-worktrees.md)                     | Multi-agent Git worktree isolation and reusable workflow tag rollout hygiene                      |
 
 ## Usage
 
