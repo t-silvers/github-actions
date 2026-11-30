@@ -19,10 +19,6 @@ name: 'Reusable Check'
         description: 'Optional arguments for uv sync (empty skips uv sync)'
         type: string
         default: ''
-      run_mise_lock_check:
-        description: 'Run mise lock --check before verification'
-        type: boolean
-        default: false
       run_openspec:
         description: 'Run openspec validate --all --strict'
         type: boolean
@@ -32,7 +28,7 @@ name: 'Reusable Check'
         type: boolean
         default: false
       apm_version:
-        description: 'APM CLI version passed to check-apm-skills'
+        description: 'APM CLI version passed to reusable-apm-check'
         type: string
         default: '0.38.1'
       working_directory:
@@ -74,10 +70,6 @@ jobs:
           uv_sync_args: ${{ inputs.uv_sync_args }}
           working_directory: ${{ inputs.working_directory }}
 
-      - name: 'Verify mise lockfile'
-        if: ${{ inputs.run_mise_lock_check }}
-        run: mise lock --check
-
       - name: 'Run verification command'
         env:
           VERIFY_CMD: ${{ inputs.verify_cmd }}
@@ -97,7 +89,7 @@ jobs:
 
   apm-check:
     if: ${{ inputs.run_apm_check }}
-    uses: t-silvers/agent-skills/.github/workflows/check-apm-skills.yml@1b9bb999c3e5d5ded5592570a68cabdafcc475fe # v0.3.1
+    uses: $/.github/workflows/reusable-apm-check.yml
     with:
       apm_version: ${{ inputs.apm_version }}
       working_directory: ${{ inputs.working_directory }}

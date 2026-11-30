@@ -7,7 +7,8 @@ github actions, `workflow_call` workflows, and Renovate preset
 | File                                                                                 | Desc                                                                                              |
 | :----------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------ |
 | [`actions/setup-mise`](actions/setup-mise/action.yml)                                | Composite action: `jdx/mise-action` + optional `~/.cache/uv` + optional `uv sync`                 |
-| [`reusable-check.yml`](.github/workflows/reusable-check.yml)                         | Single-tier `task check` + optional `mise lock --check`, OpenSpec, APM check, `ci-gate`           |
+| [`reusable-check.yml`](.github/workflows/reusable-check.yml)                         | Single-tier `task check` + optional OpenSpec, APM check, `ci-gate`                                |
+| [`reusable-apm-check.yml`](.github/workflows/reusable-apm-check.yml)                 | Isolated `apm install --frozen`, `apm audit --ci`, and read-only `apm update --dry-run`           |
 | [`reusable-tiered-python.yml`](.github/workflows/reusable-tiered-python.yml)         | Path-filtered `fast-checks` -> `integration` + optional OpenSpec/APM + `ci-gate`                  |
 | [`reusable-release-artifacts.yml`](.github/workflows/reusable-release-artifacts.yml) | Opt-in `v*.*.*` tag artifact build (`contents: read`), release upload, optional OIDC PyPI publish |
 | [`reusable-workflow-security.yml`](.github/workflows/reusable-workflow-security.yml) | Offline `zizmor`, `actionlint` (`shellcheck`), and `gitleaks` check (public or private repos)     |

@@ -1,6 +1,3 @@
-[tool_config]
-locked = true
-
 [tools]
 biome = "latest"
 jactionlint = "latest"

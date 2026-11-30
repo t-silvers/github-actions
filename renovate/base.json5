@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Shareable Renovate preset (github>t-silvers/github-actions//renovate/base.json5): CI-gated automerge for minor/patch/digest/lockfile updates on apm, mise, and github-actions; human-merged PRs for copier and all major updates.",
+  "description": "Shareable Renovate preset (github>t-silvers/github-actions//renovate/base.json5): CI-gated automerge for apm (including lockfile maintenance), mise minor/patch mise.toml updates (no mise.lock), and github-actions minor/patch/digest updates; human-merged PRs for copier and all major updates.",
   "extends": [
     "config:best-practices",
     "helpers:pinGitHubActionDigestsToSemver"
@@ -22,9 +22,7 @@
   },
   "mise": {
     "lockFileMaintenance": {
-      "enabled": true,
-      "schedule": ["before 6am on monday"],
-      "automerge": true
+      "enabled": false
     }
   },
   "packageRules": [
@@ -54,9 +52,22 @@
       "automerge": true
     },
     {
-      "description": "Group mise minor/patch and mise.lock updates with CI-gated automerge",
+      "description": "Use replace strategy for mise.toml instead of update-lockfile",
       "matchManagers": ["mise"],
-      "matchUpdateTypes": ["minor", "patch", "lockFileMaintenance"],
+      "rangeStrategy": "replace"
+    },
+    {
+      "description": "Preserve major/major.minor selectors in mise.toml instead of pinning full patch versions",
+      "matchManagers": ["mise"],
+      "matchCurrentValue": "/^v?\\d+(?:\\.\\d+)?$/",
+      "matchDatasources": ["!node-version"],
+      "versioning": "semver-partial",
+      "rangeStrategy": "replace"
+    },
+    {
+      "description": "Group mise minor/patch updates with CI-gated automerge",
+      "matchManagers": ["mise"],
+      "matchUpdateTypes": ["minor", "patch"],
       "groupName": "mise toolchain",
       "automerge": true
     },
