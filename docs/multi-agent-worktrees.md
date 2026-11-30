@@ -1,22 +1,28 @@
-# Multi-Agent Git Concurrency & Release Hygiene
+# Defensive Worktree Isolation & Release Hygiene
 
-Lightweight workflow rules for human contributors and coding agents working concurrently across repositories that consume reusable workflows and Renovate presets from `t-silvers/github-actions`.
+Lightweight workflow guidance for human contributors and coding agents working across repositories that consume reusable workflows and Renovate presets from `t-silvers/github-actions`.
 
-## 1. Check Repository State Before Editing
+## 1. Default: Work Directly in the Primary Checkout
 
-Before editing, committing, or pushing in any checkout, inspect both the working tree and divergence from `origin/main`:
+Ordinary single-repo development belongs directly in the primary checkout on your current branch. **Do not** sequester routine single-repo work in an isolated `git worktree`, and never spin up a worktree just to route around uncommitted edits that belong to your current task.
+
+Use an ephemeral `git worktree` **strictly defensively** — only when concrete evidence shows an **unrelated** concurrent task occupies the primary checkout (typically during cross-repo platform rollouts, CI/workflow maintenance, or parallel sessions). If it is ambiguous whether local changes belong to your current task, ask before creating a worktree.
+
+## 2. Pre-Flight Check (Cross-Repo or Shared Checkouts)
+
+Before editing, committing, or pushing during cross-repo maintenance, inspect both the working tree and divergence from `origin/main`:
 
 ```sh
 git status -sb
 git rev-list --left-right --count origin/main...HEAD
 ```
 
-- Output `0 0` on `main` with a clean tree: safe to work directly on a short-lived branch or `main` (respecting branch protection rulesets).
-- Any uncommitted/untracked changes, unpushed commits ahead of `origin/main`, or an active non-`main` branch belonging to another session: **do not** modify, stash, reset, or push that checkout. Isolate in an ephemeral worktree instead.
+- Clean tree with `0 0` on `main`: work directly in the primary checkout (on a short-lived branch or `main`, respecting branch protection rulesets).
+- Unrelated uncommitted/untracked changes, unpushed commits ahead of `origin/main`, or another task's active feature branch: **do not** modify, stash, reset, or push that checkout — isolate defensively in a temporary worktree instead.
 
-## 2. Isolate Busy Repositories with `git worktree`
+## 3. Defensive Isolation with `git worktree`
 
-Create a detached worktree off `origin/main` in a dedicated sibling `.worktrees/<repo>/<slug>` directory under your trusted projects root (for example, `~/Developer/projects/.worktrees/<repo>/<slug>`, so `mise` trust rules under `~/Developer/projects` apply automatically and active checkouts never live inside disposable `$XDG_CACHE_HOME`):
+When defensive isolation is required, create a detached worktree off `origin/main` in a dedicated sibling `.worktrees/<repo>/<slug>` directory under your trusted projects root (for example, `~/Developer/projects/.worktrees/<repo>/<slug>`, so `mise` trust rules under `~/Developer/projects` apply automatically and active checkouts never live inside disposable `$XDG_CACHE_HOME`):
 
 ```sh
 git fetch origin
@@ -50,7 +56,7 @@ git worktree remove "$WT"
 git worktree prune
 ```
 
-## 3. Reusable Workflow & Tag Rollout Hygiene
+## 4. Reusable Workflow & Tag Rollout Hygiene
 
 - **Verify offline first:** Run `task check` (`biome ci .`, `check-jsonschema`, `jactionlint`, `zizmor --offline .`, `hygiene`) before pushing.
 - **Keep this repository 100% public & secret-free:** Never embed tokens, secrets, local user paths, or private repository names in workflows, presets, or docs.
