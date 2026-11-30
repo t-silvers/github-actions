@@ -11,7 +11,6 @@ github actions, `workflow_call` workflows, and Renovate preset
 | [`reusable-tiered-python.yml`](.github/workflows/reusable-tiered-python.yml)         | Path-filtered `fast-checks` -> `integration` + optional OpenSpec/APM + `ci-gate`                  |
 | [`reusable-release-artifacts.yml`](.github/workflows/reusable-release-artifacts.yml) | Opt-in `v*.*.*` tag artifact build (`contents: read`), release upload, optional OIDC PyPI publish |
 | [`reusable-workflow-security.yml`](.github/workflows/reusable-workflow-security.yml) | Offline `zizmor`, `actionlint` (`shellcheck`), and `gitleaks` check (public or private repos)     |
-| [`notify-repo-bot.yml`](.github/workflows/notify-repo-bot.yml)                       | Dispatches `github-actions-released` on `v*` tag push when dispatch secret + repo var are set     |
 | [`renovate/base.json5`](renovate/base.json5)                                         | Shareable Renovate preset (`github>t-silvers/github-actions//renovate/base.json5`)                |
 
 ## Usage

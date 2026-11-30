@@ -29,14 +29,16 @@
   },
   "packageRules": [
     {
-      "description": "Zero release-age delay for first-party t-silvers packages",
+      "description": "Zero release-age delay and immediate schedule for first-party t-silvers packages",
       "matchPackageNames": ["/^t-silvers\\//"],
-      "minimumReleaseAge": "0 days"
+      "minimumReleaseAge": "0 days",
+      "schedule": ["at any time"]
     },
     {
-      "description": "Zero release-age delay for first-party t-silvers source URLs",
+      "description": "Zero release-age delay and immediate schedule for first-party t-silvers source URLs",
       "matchSourceUrls": ["https://github.com/t-silvers/**"],
-      "minimumReleaseAge": "0 days"
+      "minimumReleaseAge": "0 days",
+      "schedule": ["at any time"]
     },
     {
       "description": "Group copier template updates as human-reviewed PRs only",
