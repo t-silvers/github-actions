@@ -50,7 +50,7 @@ name: 'Reusable Tiered Python'
       apm_version:
         description: 'APM CLI version passed to reusable-apm-check'
         type: string
-        default: '0.38.1'
+        default: '0.39.2'
       apm_app_owner:
         description: 'Optional GitHub App installation owner (defaults to current repository owner)'
         type: string

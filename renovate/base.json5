@@ -72,9 +72,17 @@
       "automerge": true
     },
     {
-      "description": "Group GitHub Actions minor/patch/digest updates with CI-gated automerge",
+      "description": "Require human review for mise runtime minor upgrades",
+      "matchManagers": ["mise"],
+      "matchPackageNames": ["python", "node", "go", "rust"],
+      "matchUpdateTypes": ["minor"],
+      "groupName": null,
+      "automerge": false
+    },
+    {
+      "description": "Group GitHub Actions minor/patch/digest/pinDigest updates with CI-gated automerge",
       "matchManagers": ["github-actions"],
-      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "matchUpdateTypes": ["minor", "patch", "digest", "pinDigest"],
       "groupName": "github-actions",
       "automerge": true
     },

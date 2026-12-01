@@ -6,7 +6,7 @@ name: 'Reusable APM Check'
       apm_version:
         description: 'APM CLI version to install via mise'
         type: string
-        default: '0.38.1'
+        default: '0.39.2'
       working_directory:
         description: 'Directory containing apm.yml and apm.lock.yaml'
         type: string
