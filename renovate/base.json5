@@ -74,7 +74,7 @@
     {
       "description": "Require human review for mise runtime minor upgrades",
       "matchManagers": ["mise"],
-      "matchPackageNames": ["python", "node", "go", "rust"],
+      "matchDepNames": ["python", "node", "go", "rust"],
       "matchUpdateTypes": ["minor"],
       "groupName": null,
       "automerge": false
