@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Shareable Renovate preset (github>t-silvers/github-actions//renovate/base.json5): CI-gated automerge for apm (including lockfile maintenance), mise minor/patch mise.toml updates (no mise.lock), and github-actions minor/patch/digest updates; human-merged PRs for copier and all major updates.",
+  "description": "Shareable Renovate preset (github>t-silvers/github-actions//renovate/base.json5): CI-gated automerge for apm (including lockfile maintenance), mise minor/patch mise.toml updates (no mise.lock, excluding python/node/go/rust minor upgrades), and github-actions minor/patch/digest/pinDigest updates; human-merged PRs for copier, mise runtime minor upgrades, and all major updates.",
   "extends": [
     "config:best-practices",
     "helpers:pinGitHubActionDigestsToSemver"
