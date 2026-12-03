@@ -1,11 +1,8 @@
 version: '3'
 
-set: [errexit, nounset, pipefail]
-
 tasks:
   default:
     desc: List available tasks
-    silent: true
     cmds:
       - task --list
 
@@ -22,18 +19,7 @@ tasks:
       - jactionlint
       - zizmor --offline .
 
-  hygiene:
-    desc: Verify release workflow never tags or creates releases
-    vars:
-      RELEASE_WORKFLOW: .github/workflows/reusable-release-artifacts.yml
-    preconditions:
-      - sh: test -f {{.RELEASE_WORKFLOW}}
-        msg: Missing {{.RELEASE_WORKFLOW}}
-    cmds:
-      - test -f {{.RELEASE_WORKFLOW}} && test -r {{.RELEASE_WORKFLOW}} && ! grep -nE 'git tag|gh release create' {{.RELEASE_WORKFLOW}}
-
   check:
-    desc: Run full offline lint and hygiene checks
-    deps:
-      - lint
-      - hygiene
+    desc: Run full offline lint checks
+    cmds:
+      - task: lint

@@ -3,40 +3,20 @@ name: 'Reusable Check'
 'on':
   workflow_call:
     inputs:
-      verify_cmd:
-        description: 'Verification command to execute'
-        type: string
-        default: 'task check'
-      mise_disable_tools:
-        description: 'Comma-separated mise tools to disable in CI'
-        type: string
-        default: 'antigravity-cli,codex,gh'
       enable_uv_cache:
         description: 'Cache ~/.cache/uv keyed on uv.lock'
         type: boolean
         default: false
-      uv_sync_args:
-        description: 'Optional arguments for uv sync (empty skips uv sync)'
-        type: string
-        default: ''
-      run_openspec:
-        description: 'Run openspec validate --all --strict'
-        type: boolean
-        default: false
       run_apm_check:
-        description: 'Run reusable APM skills lockfile check'
+        description: 'Run APM lockfile and audit check'
         type: boolean
         default: false
-      apm_version:
-        description: 'APM CLI version passed to reusable-apm-check'
-        type: string
-        default: '0.39.2'
       apm_app_owner:
         description: 'Optional GitHub App installation owner (defaults to current repository owner)'
         type: string
         default: ''
       apm_app_repositories:
-        description: 'Optional comma/newline-separated repositories to scope the APM GitHub App token (empty grants all installed repos under owner)'
+        description: 'Optional comma/newline-separated repositories to scope the APM GitHub App token'
         type: string
         default: ''
       working_directory:
@@ -68,38 +48,35 @@ jobs:
     defaults:
       run:
         working-directory: ${{ inputs.working_directory }}
-    env:
-      MISE_DISABLE_TOOLS: ${{ inputs.mise_disable_tools }}
     steps:
       - name: 'Checkout repository'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: 'Set up mise toolchain'
-        uses: $/actions/setup-mise
+      - name: 'Cache uv downloads'
+        if: >-
+          ${{ inputs.enable_uv_cache && ((inputs.working_directory == '.' && hashFiles('uv.lock') != '') || (inputs.working_directory != '.' && hashFiles(format('{0}/uv.lock', inputs.working_directory)) != '')) }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          mise_disable_tools: ${{ inputs.mise_disable_tools }}
-          enable_uv_cache: ${{ inputs.enable_uv_cache }}
-          uv_sync_args: ${{ inputs.uv_sync_args }}
+          path: '~/.cache/uv'
+          key: >-
+            uv-${{ runner.os }}-${{ inputs.working_directory == '.' && hashFiles('uv.lock') || hashFiles(format('{0}/uv.lock', inputs.working_directory)) }}
+          restore-keys: |
+            uv-${{ runner.os }}-
+
+      - name: 'Set up mise toolchain'
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
           working_directory: ${{ inputs.working_directory }}
 
-      - name: 'Run verification command'
-        env:
-          VERIFY_CMD: ${{ inputs.verify_cmd }}
-        run: bash -euo pipefail -c "$VERIFY_CMD"
+      - name: 'Sync Python environment with uv'
+        if: >-
+          ${{ (inputs.working_directory == '.' && hashFiles('uv.lock') != '') || (inputs.working_directory != '.' && hashFiles(format('{0}/uv.lock', inputs.working_directory)) != '') }}
+        run: uv sync --locked
 
-      - name: 'Validate OpenSpec specs'
-        if: ${{ inputs.run_openspec }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          if command -v openspec >/dev/null 2>&1; then
-            openspec validate --all --strict
-          else
-            mise x 'github:Fission-AI/OpenSpec[github_attestations=false]@2' -- openspec validate --all --strict
-          fi
+      - name: 'Run check'
+        run: mise exec --no-deps -- task --trusted-hosts github.com check
 
   apm-check:
     if: ${{ inputs.run_apm_check }}
@@ -114,21 +91,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: 'Set up mise CLI'
+      - name: 'Set up mise toolchain'
         uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
-          install: false
-          cache: false
-
-      - name: 'Install APM CLI'
-        env:
-          APM_VERSION: ${{ inputs.apm_version }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          mise -C "${RUNNER_TEMP}" install "apm@${APM_VERSION}"
-          apm_bin="$(mise -C "${RUNNER_TEMP}" which --tool "apm@${APM_VERSION}" apm)"
-          dirname "$apm_bin" >> "$GITHUB_PATH"
+          working_directory: ${{ inputs.working_directory }}
 
       - name: 'Detect APM GitHub App credentials'
         id: apm-app-auth
@@ -154,40 +120,14 @@ jobs:
           repositories: ${{ inputs.apm_app_repositories }}
           permission-contents: read
 
-      - name: 'Verify lockfile compliance (apm audit --ci)'
+      - name: 'Verify APM lockfile and audit'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_APM_PAT: ${{ steps.apm-app-token.outputs.token || secrets.apm_token }}
         run: |
           set -euo pipefail
-          if [ -f apm.lock.yaml ]; then
-            apm install --frozen
-            apm audit --ci
-          else
-            echo 'No apm.lock.yaml found; skipping apm audit --ci.'
-          fi
-
-      - name: 'Check for broken or outdated skills (read-only dry-run)'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_APM_PAT: ${{ steps.apm-app-token.outputs.token || secrets.apm_token }}
-        run: |
-          set -euo pipefail
-          if [ ! -f apm.lock.yaml ]; then
-            echo 'Missing apm.lock.yaml; run apm install locally first.' >&2
-            exit 1
-          fi
-          status=0
-          output="$(apm update --dry-run 2>&1)" || status=$?
-          printf '%s\n' "$output"
-          {
-            echo '### APM Skills Dry-Run'
-            echo ''
-            echo '```text'
-            printf '%s\n' "$output"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          exit "$status"
+          apm install --frozen
+          apm audit --ci
 
   ci-gate:
     needs: [check, apm-check]

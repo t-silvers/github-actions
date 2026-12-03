@@ -4,38 +4,14 @@
       "Taskfile.yml",
       "biome.json",
       "renovate.json",
-      "renovate/base.json5",
       "README.md",
-      "actions/**/*.yml",
+      "AGENTS.md",
       ".github/jactionlint.yaml",
       ".github/workflows/*.yml"
     ]
   },
-  "formatter": {
-    "indentStyle": "space",
-    "indentWidth": 2
-  },
-  "json": {
-    "parser": {
-      "allowComments": true,
-      "allowTrailingCommas": true
-    }
-  },
-  "yaml": {
-    "formatter": {
-      "quoteStyle": "single"
-    }
-  },
-  "markdown": {
-    "formatter": {
-      "formatEmbeds": false
-    }
-  },
-  "linter": {
-    "rules": {
-      "nursery": {
-        "noDuplicateMapKeys": "error"
-      }
-    }
-  }
+  "formatter": { "indentStyle": "space", "indentWidth": 2 },
+  "yaml": { "formatter": { "quoteStyle": "single" } },
+  "markdown": { "formatter": { "formatEmbeds": false } },
+  "linter": { "rules": { "nursery": { "noDuplicateMapKeys": "error" } } }
 }
