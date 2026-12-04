@@ -50,6 +50,12 @@ jobs:
           annotations: true
           fail-on-no-inputs: false
 
+      - name: Lint workflows with jactionlint
+        uses: jdx/jactionlint@1342457921f4894b882889c5beaa42ff39d417e4 # v2.7.0
+        with:
+          annotations: true
+          advanced-security: false
+
       - name: Cache uv downloads
         if: hashFiles('uv.lock') != ''
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

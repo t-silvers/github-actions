@@ -1,21 +1,14 @@
 version: '3'
 
 vars:
-  TASKFILES: https://raw.githubusercontent.com/t-silvers/taskfiles/9014dd23d25cf884c9efd40c4a4396477b6d74a9/taskfiles
+  TASKFILES: https://raw.githubusercontent.com/t-silvers/taskfiles/ca46021b1a4831ed7e09929cba633d5588a4ea37/taskfiles
 
 includes:
-  biome:
-    taskfile: '{{.TASKFILES}}/tools/biome/Taskfile.yml'
-    internal: true
-  check-jsonschema:
-    taskfile: '{{.TASKFILES}}/tools/check_jsonschema/Taskfile.yml'
-    vars: { TASKFILE_GLOB: Taskfile.yml }
+  format-lint:
+    taskfile: '{{.TASKFILES}}/presets/format-lint/Taskfile.yml'
     internal: true
   jactionlint:
     taskfile: '{{.TASKFILES}}/tools/jactionlint/Taskfile.yml'
-    internal: true
-  mise:
-    taskfile: '{{.TASKFILES}}/tools/mise/Taskfile.yml'
     internal: true
   zizmor:
     taskfile: '{{.TASKFILES}}/tools/zizmor/Taskfile.yml'
@@ -26,23 +19,19 @@ tasks:
   format:
     desc: Format tracked files and mise.toml
     cmds:
-      - task: biome:format
-      - task: mise:fmt
+      - task: format-lint:format
 
   lint:
     desc: Validate formatting, schemas, mise.toml, and GitHub Actions workflows
     deps:
-      - biome:ci
-      - check-jsonschema:check:taskfiles
-      - lint:renovate
+      - format-lint:lint
+      - lint:renovate-preset
       - jactionlint:lint
-      - mise:lint
       - zizmor:audit
 
   # renovate/base.json5 is kept strict JSON (path preserved for external presets)
-  lint:renovate:
+  lint:renovate-preset:
     cmds:
-      - check-jsonschema -v --builtin-schema vendor.renovate renovate.json
       - check-jsonschema -v --default-filetype json --builtin-schema vendor.renovate - < renovate/base.json5
 
   check:

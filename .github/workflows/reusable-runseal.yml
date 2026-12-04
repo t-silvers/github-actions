@@ -41,12 +41,13 @@ jobs:
           HAS_SEALED_SECRET: ${{ secrets.sealed_secret != '' }}
           POLICY: ${{ inputs.policy }}
         run: |
-          ruby -ryaml -e '
-            exit 0 unless ENV["HAS_SEALED_SECRET"] == "true"
-            doc = YAML.safe_load(ENV["POLICY"])
-            bound = doc.is_a?(Hash) && doc["access"].is_a?(Hash) && doc["access"].values.any? { |g| g.is_a?(Hash) && g["secret"] == "SEALED_SECRET" }
-            abort "::error::secrets.sealed_secret requires a policy with access.<name>.secret: SEALED_SECRET" unless bound
-          '
+          if [ "$HAS_SEALED_SECRET" = true ]; then
+            bound=$(printf '%s' "$POLICY" | yq -o=json '(tag == "!!map") and (.access | tag == "!!map") and ([.access[] | select(tag == "!!map" and (.secret | tag == "!!str") and .secret == "SEALED_SECRET")] | length > 0)' 2>/dev/null) || bound=false
+            if [ "$bound" != true ]; then
+              echo '::error::secrets.sealed_secret requires a policy with access.<name>.secret: SEALED_SECRET'
+              exit 1
+            fi
+          fi
 
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
