@@ -17,6 +17,17 @@ jobs:
   ci:
     uses: $/.github/workflows/reusable-ci.yml
 
+  runseal-smoke:
+    uses: $/.github/workflows/reusable-runseal.yml
+    with:
+      run: test -f README.md
+      policy: |
+        fs:
+          read:
+            - .
+        network:
+          mode: blocked
+
   zizmor-sarif:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest

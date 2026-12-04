@@ -1,0 +1,68 @@
+name: Reusable Runseal
+
+'on':
+  workflow_call:
+    inputs:
+      run:
+        description: Command to execute inside the nolabs-ai/runseal sandbox
+        type: string
+        required: true
+      policy:
+        description: Runseal policy YAML (fs, network, access); mutually exclusive with profile
+        type: string
+        default: ''
+      profile:
+        description: Workspace-relative nono profile JSON (e.g. runseal.json); mutually exclusive with policy
+        type: string
+        default: ''
+      setup_mise:
+        description: Install repository tools via jdx/mise-action before running the sealed command (caller must grant mise read paths in policy/profile)
+        type: boolean
+        default: false
+      audit:
+        description: Export nono audit evidence as a GitHub Actions artifact
+        type: boolean
+        default: false
+    secrets:
+      sealed_secret:
+        description: Optional secret exposed to runseal as SEALED_SECRET (must be bound to SEALED_SECRET under policy.access)
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  runseal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Validate sealed secret binding
+        env:
+          HAS_SEALED_SECRET: ${{ secrets.sealed_secret != '' }}
+          POLICY: ${{ inputs.policy }}
+        run: |
+          ruby -ryaml -e '
+            exit 0 unless ENV["HAS_SEALED_SECRET"] == "true"
+            doc = YAML.safe_load(ENV["POLICY"])
+            bound = doc.is_a?(Hash) && doc["access"].is_a?(Hash) && doc["access"].values.any? { |g| g.is_a?(Hash) && g["secret"] == "SEALED_SECRET" }
+            abort "::error::secrets.sealed_secret requires a policy with access.<name>.secret: SEALED_SECRET" unless bound
+          '
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up mise toolchain
+        if: inputs.setup_mise
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+
+      - name: Run sealed command
+        uses: nolabs-ai/runseal@64a88359c3ed9e53220af539c01aa73e35e96b21 # v0.3.4
+        env:
+          SEALED_SECRET: ${{ inputs.policy != '' && secrets.sealed_secret || '' }}
+        with:
+          run: ${{ inputs.run }}
+          policy: ${{ inputs.policy }}
+          profile: ${{ inputs.profile }}
+          audit: ${{ inputs.audit }}
