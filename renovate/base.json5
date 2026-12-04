@@ -1,0 +1,146 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Shareable Renovate preset (github>t-silvers/github-actions//renovate/base.json5): CI-gated automerge for apm (including lockfile maintenance), pep621/uv (including lockfile maintenance, excluding requires-python), mise minor/patch mise.toml updates (no mise.lock, excluding runtime minors), t-silvers/taskfiles raw commit-SHA pins, and github-actions minor/patch/digest/pinDigest updates; human-merged PRs for copier, requires-python, mise runtime minors, 0.x minors, and all major updates.",
+  "extends": [
+    "config:best-practices",
+    "helpers:pinGitHubActionDigestsToSemver"
+  ],
+  "timezone": "Europe/Berlin",
+  "schedule": ["before 6am on monday"],
+  "prConcurrentLimit": 4,
+  "dependencyDashboard": {
+    "enabled": true
+  },
+  "minimumReleaseAge": "3 days",
+  "ignoreTests": false,
+  "lockFileMaintenance": {
+    "schedule": ["before 6am on monday"]
+  },
+  "apm": {
+    "lockFileMaintenance": {
+      "enabled": true,
+      "automerge": true
+    }
+  },
+  "pep621": {
+    "lockFileMaintenance": {
+      "enabled": true,
+      "automerge": true
+    }
+  },
+  "mise": {
+    "lockFileMaintenance": {
+      "enabled": false
+    }
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Track t-silvers/taskfiles commit-SHA pins in Taskfiles",
+      "managerFilePatterns": ["/(^|/)Taskfile(?:\\.dist)?\\.ya?ml(?:\\.jinja)?$/"],
+      "matchStrings": [
+        "https://raw\\.githubusercontent\\.com/t-silvers/taskfiles/(?<currentDigest>[0-9a-f]{40})/"
+      ],
+      "depNameTemplate": "t-silvers/taskfiles",
+      "packageNameTemplate": "https://github.com/t-silvers/taskfiles",
+      "currentValueTemplate": "main",
+      "datasourceTemplate": "git-refs"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Zero release-age delay and immediate schedule for first-party t-silvers packages",
+      "matchPackageNames": ["/^t-silvers\\//"],
+      "minimumReleaseAge": "0 days",
+      "schedule": ["at any time"]
+    },
+    {
+      "description": "Zero release-age delay and immediate schedule for first-party t-silvers source URLs",
+      "matchSourceUrls": ["https://github.com/t-silvers/**"],
+      "minimumReleaseAge": "0 days",
+      "schedule": ["at any time"]
+    },
+    {
+      "description": "Group copier template updates as human-reviewed PRs only",
+      "matchManagers": ["copier"],
+      "groupName": "copier templates",
+      "automerge": false
+    },
+    {
+      "description": "Group APM skill updates and lockfile maintenance with CI-gated automerge",
+      "matchManagers": ["apm"],
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest", "lockFileMaintenance"],
+      "groupName": "apm skills",
+      "automerge": true
+    },
+    {
+      "description": "Group Python (pep621/uv) dependency updates and lockfile maintenance with CI-gated automerge",
+      "matchManagers": ["pep621"],
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest", "lockFileMaintenance"],
+      "groupName": "python dependencies",
+      "automerge": true
+    },
+    {
+      "description": "Require human review for requires-python updates",
+      "matchManagers": ["pep621"],
+      "matchDepTypes": ["requires-python"],
+      "groupName": null,
+      "automerge": false
+    },
+    {
+      "description": "Use replace strategy for mise.toml instead of update-lockfile",
+      "matchManagers": ["mise"],
+      "rangeStrategy": "replace"
+    },
+    {
+      "description": "Preserve major/major.minor selectors in mise.toml instead of pinning full patch versions",
+      "matchManagers": ["mise"],
+      "matchCurrentValue": "/^v?\\d+(?:\\.\\d+)?$/",
+      "matchDatasources": ["!node-version"],
+      "versioning": "semver-partial",
+      "rangeStrategy": "replace"
+    },
+    {
+      "description": "Group mise minor/patch updates with CI-gated automerge",
+      "matchManagers": ["mise"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "mise toolchain",
+      "automerge": true
+    },
+    {
+      "description": "Require human review for mise runtime minor upgrades",
+      "matchManagers": ["mise"],
+      "matchDepNames": ["python", "node", "go", "rust"],
+      "matchUpdateTypes": ["minor"],
+      "groupName": null,
+      "automerge": false
+    },
+    {
+      "description": "Group GitHub Actions minor/patch/digest/pinDigest updates with CI-gated automerge",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch", "digest", "pinDigest"],
+      "groupName": "github-actions",
+      "automerge": true
+    },
+    {
+      "description": "Group t-silvers/taskfiles commit-SHA updates with CI-gated automerge",
+      "matchManagers": ["custom.regex"],
+      "matchDepNames": ["t-silvers/taskfiles"],
+      "matchUpdateTypes": ["digest"],
+      "groupName": "t-silvers/taskfiles",
+      "automerge": true
+    },
+    {
+      "description": "Require human review for 0.x minor updates across all managers",
+      "matchCurrentVersion": "/^v?0\\./",
+      "matchUpdateTypes": ["minor"],
+      "groupName": null,
+      "automerge": false
+    },
+    {
+      "description": "Never automerge major updates across any manager",
+      "matchUpdateTypes": ["major"],
+      "automerge": false
+    }
+  ]
+}
