@@ -1,19 +1,7 @@
 name: Reusable CI
 
 'on':
-  workflow_call:
-    inputs:
-      apm_app_repositories:
-        description: Comma- or newline-separated private catalog repos for APM GitHub App token
-        type: string
-        default: ''
-    secrets:
-      apm_app_client_id:
-        description: Read-only GitHub App Client ID (required with apm_app_repositories)
-        required: false
-      apm_app_private_key:
-        description: Read-only GitHub App private key PEM (required with apm_app_repositories)
-        required: false
+  workflow_call: {}
 
 permissions:
   contents: read
@@ -23,12 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
-      has_apm: ${{ steps.detect.outputs.has_apm }}
       has_docker: ${{ steps.detect.outputs.has_docker }}
-    env:
-      TASK_REMOTE_TRUSTED_HOSTS: github.com,raw.githubusercontent.com
-      TASK_REMOTE_CACHE_DIR: /tmp/task-remote
-      TASK_TEMP_DIR: /tmp/task-tmp
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -38,7 +21,6 @@ jobs:
       - name: Detect optional jobs
         id: detect
         run: |
-          if [ -f apm.yml ]; then echo has_apm=true >> "$GITHUB_OUTPUT"; fi
           if [ -f Dockerfile ]; then echo has_docker=true >> "$GITHUB_OUTPUT"; fi
 
       - name: Audit workflows with zizmor
@@ -77,38 +59,6 @@ jobs:
 
       - name: Run check
         run: task check
-
-  apm-check:
-    needs: check
-    if: needs.check.outputs.has_apm == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up mise toolchain
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
-
-      - name: Mint read-only APM GitHub App token
-        id: apm-app-token
-        if: inputs.apm_app_repositories != ''
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ secrets.apm_app_client_id }}
-          private-key: ${{ secrets.apm_app_private_key }}
-          repositories: ${{ inputs.apm_app_repositories }}
-          permission-contents: read
-
-      - name: Verify APM lockfile and audit
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_APM_PAT: ${{ steps.apm-app-token.outputs.token }}
-        run: |
-          apm install --frozen
-          apm audit --ci
 
   docker-build:
     needs: check

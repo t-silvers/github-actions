@@ -4,12 +4,13 @@ Reusable `workflow_call` workflows and shareable Renovate preset (`t-silvers/git
 
 ## Index
 
-| File                                                             | Desc                                                                                                                                                                                                                                                                |
-| :--------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [`reusable-ci.yml`](.github/workflows/reusable-ci.yml)           | Unified secret-free CI: `check` ([`zizmorcore/zizmor-action`](https://github.com/zizmorcore/zizmor-action) + [`jdx/jactionlint`](https://github.com/jdx/jactionlint) + `mise` + auto `uv` + `task check`) → `apm-check` (`apm.yml`) & `docker-build` (`Dockerfile`) |
-| [`reusable-runseal.yml`](.github/workflows/reusable-runseal.yml) | Sandboxed command/delivery runner via [`nolabs-ai/runseal`](https://github.com/nolabs-ai/runseal) (`nono`/Landlock + L7 credential proxy for secret-bearing publish/release jobs or repo-scoped `runseal.json`)                                                     |
-| [`renovate/base.json5`](renovate/base.json5)                     | Shareable Renovate preset (`github>t-silvers/github-actions//renovate/base.json5`)                                                                                                                                                                                  |
-| [`docs/actions.md`](docs/actions.md)                             | Catalog of pinned third-party GitHub Actions and adoption policy                                                                                                                                                                                                    |
+| File                                                                                 | Desc                                                                                                                                                                                                            |
+| :----------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`reusable-workflow-security.yml`](.github/workflows/reusable-workflow-security.yml) | Standalone workflow security gate ([`zizmorcore/zizmor-action`](https://github.com/zizmorcore/zizmor-action) + [`jdx/jactionlint`](https://github.com/jdx/jactionlint)) for custom-CI or non-standard repos     |
+| [`reusable-ci.yml`](.github/workflows/reusable-ci.yml)                               | Zero-secret standard CI: `check` (`zizmor` + `jactionlint` + `mise` + conditional `uv` when `uv.lock` exists + `task check`) → optional `docker-build` (`Dockerfile`)                                           |
+| [`reusable-runseal.yml`](.github/workflows/reusable-runseal.yml)                     | Sandboxed command/delivery runner via [`nolabs-ai/runseal`](https://github.com/nolabs-ai/runseal) (`nono`/Landlock + L7 credential proxy for secret-bearing publish/release jobs or repo-scoped `runseal.json`) |
+| [`renovate/base.json5`](renovate/base.json5)                                         | Shareable Renovate preset (`github>t-silvers/github-actions//renovate/base.json5`) for `mise`, `pep621`/`uv`, and `github-actions`                                                                              |
+| [`docs/actions.md`](docs/actions.md)                                                 | Catalog of pinned third-party GitHub Actions and adoption policy                                                                                                                                                |
 
 ## Usage
 
@@ -32,31 +33,28 @@ permissions:
 
 jobs:
   ci:
-    uses: t-silvers/github-actions/.github/workflows/reusable-ci.yml@<v0.3.0-sha> # v0.3.0
+    uses: t-silvers/github-actions/.github/workflows/reusable-ci.yml@<v0.4.0-sha> # v0.4.0
 ```
 
-`apm-check` (when `apm.yml` exists; caller's `mise.toml` must declare `apm`) and `docker-build` (when `Dockerfile` exists) run automatically after `check` passes. Pass private APM catalog auth via inputs/secrets when needed:
+`uv` caching and `uv sync --locked` run automatically only when `uv.lock` exists, so `reusable-ci.yml` works uniformly across Python, shell, SQL, notebook, and LaTeX repositories. `docker-build` runs automatically after `check` passes when a root `Dockerfile` exists.
+
+Custom-CI repositories (e.g., matrix builds or path-gated integration workflows) can adopt workflow linting and security auditing in two lines:
 
 ```yaml
 jobs:
-  ci:
-    uses: t-silvers/github-actions/.github/workflows/reusable-ci.yml@<v0.3.0-sha> # v0.3.0
-    with:
-      apm_app_repositories: <skills-catalog-repo>
-    secrets:
-      apm_app_client_id: ${{ secrets.APM_APP_CLIENT_ID }}
-      apm_app_private_key: ${{ secrets.APM_APP_PRIVATE_KEY }}
+  workflow-security:
+    uses: t-silvers/github-actions/.github/workflows/reusable-workflow-security.yml@<v0.4.0-sha> # v0.4.0
 ```
 
 > [!NOTE]
-> Repositories with required status checks should require `ci / check` plus `ci / apm-check` or `ci / docker-build` when present. `ci / check` has no upstream `needs:` and can never be skipped.
+> Repositories with required status checks should require `ci / check` plus `ci / docker-build` when present. `ci / check` has no upstream `needs:` and can never be skipped.
 
 Secret-bearing delivery or custom sandboxed command via `reusable-runseal.yml` (bind `secrets.sealed_secret` under `policy.access.<name>.secret: SEALED_SECRET`, or use a workspace-relative `profile: runseal.json` for non-secret sandboxing; if enabling `setup_mise: true`, grant read access to `/home/runner/.local/share/mise` and `/home/runner/.local/state/mise` in `policy.fs.read` or `$HOME/.local/share/mise` in `profile`):
 
 ```yaml
 jobs:
   notify-release:
-    uses: t-silvers/github-actions/.github/workflows/reusable-runseal.yml@<v0.3.0-sha> # v0.3.0
+    uses: t-silvers/github-actions/.github/workflows/reusable-runseal.yml@<v0.4.0-sha> # v0.4.0
     with:
       run: 'curl -fsS -X POST https://api.example.com/v1/releases -H "Authorization: Bearer $SEALED_SECRET"'
       policy: |

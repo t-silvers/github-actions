@@ -17,6 +17,9 @@ jobs:
   ci:
     uses: $/.github/workflows/reusable-ci.yml
 
+  workflow-security:
+    uses: $/.github/workflows/reusable-workflow-security.yml
+
   runseal-smoke:
     uses: $/.github/workflows/reusable-runseal.yml
     with:

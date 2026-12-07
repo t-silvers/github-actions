@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Shareable Renovate preset (github>t-silvers/github-actions//renovate/base.json5): CI-gated automerge for apm (including lockfile maintenance), pep621/uv (including lockfile maintenance, excluding requires-python), mise minor/patch mise.toml updates (no mise.lock, excluding runtime minors), t-silvers/taskfiles raw commit-SHA pins, and github-actions minor/patch/digest/pinDigest updates; human-merged PRs for copier, requires-python, mise runtime minors, 0.x minors, and all major updates.",
+  "description": "Shareable Renovate preset (github>t-silvers/github-actions//renovate/base.json5): CI-gated automerge for pep621/uv (including lockfile maintenance, excluding requires-python), mise minor/patch mise.toml updates (no mise.lock, excluding runtime minors), and github-actions minor/patch/digest/pinDigest updates; human-merged PRs for requires-python, mise runtime minors, 0.x minors, and all major updates; built-in apm and copier managers disabled.",
   "extends": [
     "config:best-practices",
     "helpers:pinGitHubActionDigestsToSemver"
@@ -17,10 +17,10 @@
     "schedule": ["before 6am on monday"]
   },
   "apm": {
-    "lockFileMaintenance": {
-      "enabled": true,
-      "automerge": true
-    }
+    "enabled": false
+  },
+  "copier": {
+    "enabled": false
   },
   "pep621": {
     "lockFileMaintenance": {
@@ -33,20 +33,6 @@
       "enabled": false
     }
   },
-  "customManagers": [
-    {
-      "customType": "regex",
-      "description": "Track t-silvers/taskfiles commit-SHA pins in Taskfiles",
-      "managerFilePatterns": ["/(^|/)Taskfile(?:\\.dist)?\\.ya?ml(?:\\.jinja)?$/"],
-      "matchStrings": [
-        "https://raw\\.githubusercontent\\.com/t-silvers/taskfiles/(?<currentDigest>[0-9a-f]{40})/"
-      ],
-      "depNameTemplate": "t-silvers/taskfiles",
-      "packageNameTemplate": "https://github.com/t-silvers/taskfiles",
-      "currentValueTemplate": "main",
-      "datasourceTemplate": "git-refs"
-    }
-  ],
   "packageRules": [
     {
       "description": "Zero release-age delay and immediate schedule for first-party t-silvers packages",
@@ -59,19 +45,6 @@
       "matchSourceUrls": ["https://github.com/t-silvers/**"],
       "minimumReleaseAge": "0 days",
       "schedule": ["at any time"]
-    },
-    {
-      "description": "Group copier template updates as human-reviewed PRs only",
-      "matchManagers": ["copier"],
-      "groupName": "copier templates",
-      "automerge": false
-    },
-    {
-      "description": "Group APM skill updates and lockfile maintenance with CI-gated automerge",
-      "matchManagers": ["apm"],
-      "matchUpdateTypes": ["minor", "patch", "pin", "digest", "lockFileMaintenance"],
-      "groupName": "apm skills",
-      "automerge": true
     },
     {
       "description": "Group Python (pep621/uv) dependency updates and lockfile maintenance with CI-gated automerge",
@@ -120,14 +93,6 @@
       "matchManagers": ["github-actions"],
       "matchUpdateTypes": ["minor", "patch", "digest", "pinDigest"],
       "groupName": "github-actions",
-      "automerge": true
-    },
-    {
-      "description": "Group t-silvers/taskfiles commit-SHA updates with CI-gated automerge",
-      "matchManagers": ["custom.regex"],
-      "matchDepNames": ["t-silvers/taskfiles"],
-      "matchUpdateTypes": ["digest"],
-      "groupName": "t-silvers/taskfiles",
       "automerge": true
     },
     {
