@@ -36,7 +36,7 @@ jobs:
     uses: t-silvers/github-actions/.github/workflows/reusable-ci.yml@<v0.4.0-sha> # v0.4.0
 ```
 
-`uv` caching and `uv sync --locked` run automatically only when `uv.lock` exists, so `reusable-ci.yml` works uniformly across Python, shell, SQL, notebook, and LaTeX repositories. `docker-build` runs automatically after `check` passes when a root `Dockerfile` exists.
+`uv` caching and `uv sync --locked` run automatically only when `uv.lock` exists, so `reusable-ci.yml` works uniformly across Python, shell, SQL, notebook, and LaTeX repositories. Python repositories adopting `reusable-ci.yml` must commit `uv.lock` (do not gitignore it). Because `reusable-ci.yml` executes `task check` on stock `ubuntu-latest` without custom system runtimes, repositories that wrap external toolchains (e.g., `conda`/`mamba`, `Rscript`, Wolfram, Apptainer) should keep `task test` strictly offline (such as `pytest -m 'not integration'`) and isolate runtime-dependent checks under `task test:integration`. Repositories whose root `Taskfile.yml` is a consumer entrypoint can pass `with: { taskfile: Taskfile.dev.yml }` to run `task -t Taskfile.dev.yml check`. `docker-build` runs automatically after `check` passes when a root `Dockerfile` exists.
 
 Custom-CI repositories (e.g., matrix builds or path-gated integration workflows) can adopt workflow linting and security auditing in two lines:
 

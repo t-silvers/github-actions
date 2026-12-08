@@ -1,7 +1,13 @@
 name: Reusable CI
 
 'on':
-  workflow_call: {}
+  workflow_call:
+    inputs:
+      taskfile:
+        description: Optional path to a non-default Taskfile (e.g., Taskfile.dev.yml)
+        type: string
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -58,7 +64,14 @@ jobs:
           uv cache prune --ci
 
       - name: Run check
-        run: task check
+        env:
+          TASKFILE: ${{ inputs.taskfile }}
+        run: |
+          if [ -n "$TASKFILE" ]; then
+            task -t "$TASKFILE" check
+          else
+            task check
+          fi
 
   docker-build:
     needs: check
