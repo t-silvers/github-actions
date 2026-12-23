@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Shareable Renovate preset (github>t-silvers/github-actions//renovate/base.json5): CI-gated automerge for pep621/uv (including lockfile maintenance, excluding requires-python), mise minor/patch mise.toml updates (no mise.lock, excluding runtime minors), and github-actions minor/patch/digest/pinDigest updates; human-merged PRs for requires-python, mise runtime minors, 0.x minors, and all major updates; built-in apm and copier managers disabled.",
+  "description": "Shareable Renovate preset (github>t-silvers/github-actions//renovate/base.json5): CI-gated automerge for pep621/uv (including lockfile maintenance, excluding requires-python) and github-actions minor/patch/digest/pinDigest updates; human-merged PRs for requires-python, 0.x minors, and all major updates; built-in apm, copier, and mise managers disabled (mise.lock is managed by repo-bot's mise-upgrade lane).",
   "extends": [
     "config:best-practices",
     "helpers:pinGitHubActionDigestsToSemver"
@@ -22,15 +22,13 @@
   "copier": {
     "enabled": false
   },
+  "mise": {
+    "enabled": false
+  },
   "pep621": {
     "lockFileMaintenance": {
       "enabled": true,
       "automerge": true
-    }
-  },
-  "mise": {
-    "lockFileMaintenance": {
-      "enabled": false
     }
   },
   "packageRules": [
@@ -57,34 +55,6 @@
       "description": "Require human review for requires-python updates",
       "matchManagers": ["pep621"],
       "matchDepTypes": ["requires-python"],
-      "groupName": null,
-      "automerge": false
-    },
-    {
-      "description": "Use replace strategy for mise.toml instead of update-lockfile",
-      "matchManagers": ["mise"],
-      "rangeStrategy": "replace"
-    },
-    {
-      "description": "Preserve major/major.minor selectors in mise.toml instead of pinning full patch versions",
-      "matchManagers": ["mise"],
-      "matchCurrentValue": "/^v?\\d+(?:\\.\\d+)?$/",
-      "matchDatasources": ["!node-version"],
-      "versioning": "semver-partial",
-      "rangeStrategy": "replace"
-    },
-    {
-      "description": "Group mise minor/patch updates with CI-gated automerge",
-      "matchManagers": ["mise"],
-      "matchUpdateTypes": ["minor", "patch"],
-      "groupName": "mise toolchain",
-      "automerge": true
-    },
-    {
-      "description": "Require human review for mise runtime minor upgrades",
-      "matchManagers": ["mise"],
-      "matchDepNames": ["python", "node", "go", "rust"],
-      "matchUpdateTypes": ["minor"],
       "groupName": null,
       "automerge": false
     },
