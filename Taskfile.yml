@@ -15,7 +15,7 @@ tasks:
       - check-jsonschema -v --builtin-schema vendor.renovate renovate.json
       - check-jsonschema -v --default-filetype json --builtin-schema vendor.renovate - < renovate/base.json5
       - mise fmt --check
-      - jactionlint
+      - arbitre
       - zizmor --offline .
 
   check:

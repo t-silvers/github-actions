@@ -1,8 +1,8 @@
 min_version = "2026.12.11"
 
 [tools]
+arbitre = "3"
 biome = "latest"
-jactionlint = "2"
 "pypi:check-jsonschema" = "latest"
 python = "3.14"
 task = "latest"

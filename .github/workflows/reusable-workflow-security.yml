@@ -25,8 +25,9 @@ jobs:
           annotations: true
           fail-on-no-inputs: false
 
-      - name: Lint workflows with jactionlint
-        uses: jdx/jactionlint@1342457921f4894b882889c5beaa42ff39d417e4 # v2.7.0
+      - name: Lint workflows with arbitre
+        uses: jdx/arbitre@5af0583c9b2d2fa84da88c0fa459e941abdee12b # v3.2.0
         with:
+          online: 'true'
           annotations: true
           advanced-security: false
