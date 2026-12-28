@@ -1,14 +1,14 @@
 # Third-Party GitHub Actions
 
-Every external `uses:` is pinned to a 40-char commit SHA with an inline `# vX.Y.Z` comment (enforced by `jactionlint` and `zizmor`, updated by Renovate).
+Every external `uses:` is pinned to a 40-char commit SHA with an inline `# vX.Y.Z` comment (enforced by `arbitre` and `zizmor`, updated by Renovate).
 
 ## Actions Used
 
 | Action                                                                      | Role                               | Notes                                                                                                                                      |
 | :-------------------------------------------------------------------------- | :--------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------- |
 | [actions/checkout](https://github.com/actions/checkout)                     | Repo checkout                      | Always `persist-credentials: false`                                                                                                        |
-| [actions/cache](https://github.com/actions/cache)                           | `~/.cache/uv` cache                | Auto-enabled only when `uv.lock` exists; keyed on OS + arch + lockfile hash; pruned with `uv cache prune --ci`                             |
-| [jdx/jactionlint](https://github.com/jdx/jactionlint)                       | Workflow & Dependabot linter       | Gating annotations (`contents: read`) in `reusable-workflow-security.yml` and `reusable-ci.yml`; respects `.github/jactionlint.yaml`       |
+| [actions/cache](https://github.com/actions/cache)                           | `~/.cache/uv` & Cargo cache        | Auto-enabled when `uv.lock` or `Cargo.lock` exists; keyed on OS + arch + lockfile hash; `uv` pruned with `uv cache prune --ci`             |
+| [jdx/arbitre](https://github.com/jdx/arbitre)                               | Workflow & Dependabot linter       | Gating annotations (`contents: read`) in `reusable-workflow-security.yml` and `reusable-ci.yml`; respects `.github/arbitre.yaml`           |
 | [jdx/mise-action](https://github.com/jdx/mise-action)                       | Install `mise` + `mise.toml` tools | Single toolchain source; exports `PATH` and `[env]` directly                                                                               |
 | [nolabs-ai/runseal](https://github.com/nolabs-ai/runseal)                   | `nono`/Landlock + L7 proxy sandbox | Used exclusively in `reusable-runseal.yml` for secret-bearing delivery jobs (`policy.access` credential injection) or repo `profile:`      |
 | [zizmorcore/zizmor-action](https://github.com/zizmorcore/zizmor-action)     | Online workflow security audit     | Gating annotations (`contents: read`) in `reusable-workflow-security.yml` and `reusable-ci.yml`; SARIF upload on `main` pushes in `ci.yml` |
@@ -18,7 +18,7 @@ Every external `uses:` is pinned to a 40-char commit SHA with an inline `# vX.Y.
 ## Security Boundary Policy
 
 - Both **`reusable-workflow-security.yml`** and **`reusable-ci.yml`** stay strictly zero-secret (`permissions: contents: read`, no `runseal`), keeping PR verification fast, unauthenticated, and uniform across Python, shell, container, notebook, and manuscript repositories.
-- Local `task check` is the single verification contract: `reusable-ci.yml` handles GitHub-Actions-only security checks (`zizmor`, `jactionlint`) and runner/toolchain setup, then invokes `task check`.
+- Local `task check` is the single verification contract: `reusable-ci.yml` handles GitHub-Actions-only security checks (`zizmor`, `arbitre`) and runner/toolchain setup, then invokes `task check`.
 - **`reusable-runseal.yml`** isolates secret-bearing publish/release/API jobs or repo-scoped air-gapped commands (`profile: runseal.json`). `setup_mise` defaults to `false` (callers opting in must grant `mise` read paths under `policy.fs.read` or `profile`). Passing `secrets.sealed_secret` fails closed unless `policy.access` explicitly binds `secret: SEALED_SECRET` so `runseal` withholds the token from the sandboxed child process and injects it only on allowlisted upstream endpoints.
 
 ## Per-Tool `setup-*` Policy

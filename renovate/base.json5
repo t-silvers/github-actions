@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Shareable Renovate preset (github>t-silvers/github-actions//renovate/base.json5): CI-gated automerge for pep621/uv (including lockfile maintenance, excluding requires-python) and github-actions minor/patch/digest/pinDigest updates; human-merged PRs for requires-python, 0.x minors, and all major updates; built-in apm, copier, and mise managers disabled (mise.lock is managed by repo-bot's mise-upgrade lane).",
+  "description": "Shareable Renovate preset (github>t-silvers/github-actions//renovate/base.json5): CI-gated automerge for pep621/uv (including lockfile maintenance, excluding requires-python), cargo, and github-actions minor/patch/digest/pinDigest updates; human-merged PRs for requires-python, 0.x minors, and all major updates; built-in apm, copier, and mise managers disabled (mise.lock is managed by repo-bot's mise-upgrade lane).",
   "extends": [
     "config:best-practices",
     "helpers:pinGitHubActionDigestsToSemver"
@@ -57,6 +57,13 @@
       "matchDepTypes": ["requires-python"],
       "groupName": null,
       "automerge": false
+    },
+    {
+      "description": "Group Rust (cargo) dependency updates and lockfile maintenance with CI-gated automerge",
+      "matchManagers": ["cargo"],
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest", "lockFileMaintenance"],
+      "groupName": "rust dependencies",
+      "automerge": true
     },
     {
       "description": "Group GitHub Actions minor/patch/digest/pinDigest updates with CI-gated automerge",
