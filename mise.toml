@@ -1,10 +1,10 @@
-min_version = "2026.12.11"
-
 [tools]
-arbitre = "3"
-biome = "latest"
 "pypi:check-jsonschema" = "latest"
 python = "3.14"
-task = "latest"
 uv = "latest"
-zizmor = "latest"
+
+[settings]
+minimum_release_age = "30d"
+
+[settings.pypi]
+uvx = true
