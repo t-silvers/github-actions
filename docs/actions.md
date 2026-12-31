@@ -18,7 +18,7 @@ Every external `uses:` is pinned to a 40-char commit SHA with an inline `# vX.Y.
 ## Security Boundary Policy
 
 - Both **`reusable-workflow-security.yml`** and **`reusable-ci.yml`** stay strictly zero-secret (`permissions: contents: read`, no `runseal`), keeping PR verification fast, unauthenticated, and uniform across Python, shell, container, notebook, and manuscript repositories.
-- Local `task check` is the single verification contract: `reusable-ci.yml` handles GitHub-Actions-only security checks (`zizmor`, `arbitre`) and runner/toolchain setup, then invokes `task check`.
+- Local `task check` (or an explicit `command:` input for consumer-only mirrors) is the verification contract: `reusable-ci.yml` handles GitHub-Actions-only security checks (`zizmor`, `arbitre`) and runner/toolchain setup, then runs `inputs.command` if provided or `task check` otherwise.
 - **`reusable-runseal.yml`** isolates secret-bearing publish/release/API jobs or repo-scoped air-gapped commands (`profile: runseal.json`). `setup_mise` defaults to `false` (callers opting in must grant `mise` read paths under `policy.fs.read` or `profile`). Passing `secrets.sealed_secret` fails closed unless `policy.access` explicitly binds `secret: SEALED_SECRET` so `runseal` withholds the token from the sandboxed child process and injects it only on allowlisted upstream endpoints.
 
 ## Per-Tool `setup-*` Policy

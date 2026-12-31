@@ -1,2 +1,0 @@
-# mise verifies lock sidecars by exact SHA-256 digest; prevent CRLF conversion.
-.mise/locks/** -text

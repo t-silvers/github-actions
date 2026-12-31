@@ -16,6 +16,8 @@ permissions:
 jobs:
   ci:
     uses: $/.github/workflows/reusable-ci.yml
+    with:
+      command: check-jsonschema -v --default-filetype json --builtin-schema vendor.renovate - < renovate/base.json5
 
   workflow-security:
     uses: $/.github/workflows/reusable-workflow-security.yml

@@ -3,6 +3,11 @@ name: Reusable CI
 'on':
   workflow_call:
     inputs:
+      command:
+        description: Optional shell command to run instead of `task check` (for consumer-only repositories without a dev Taskfile)
+        type: string
+        required: false
+        default: ''
       taskfile:
         description: Optional path to a non-default Taskfile (e.g., Taskfile.dev.yml)
         type: string
@@ -110,10 +115,13 @@ jobs:
       - name: Run check
         working-directory: ${{ inputs.working-directory }}
         env:
+          COMMAND: ${{ inputs.command }}
           TASKFILE: ${{ inputs.taskfile }}
           UV_NO_SYNC: ${{ steps.detect.outputs.has_uv == 'true' && '1' || '' }}
         run: |
-          if [ -n "$TASKFILE" ]; then
+          if [ -n "$COMMAND" ]; then
+            bash -eo pipefail -c "$COMMAND"
+          elif [ -n "$TASKFILE" ]; then
             task -t "$TASKFILE" check
           else
             task check
